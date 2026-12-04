@@ -118,3 +118,13 @@ def test_service_config_default_merger_accepts_known_keys():
 def test_service_config_default_merger_rejects_unknown():
     with pytest.raises(ValueError):
         ServiceConfig(info=InfoConfig(title="T", version="V"), default_merger="bogus")
+
+
+def test_service_config_operation_id_prefix_defaults_to_on_conflict():
+    cfg = ServiceConfig.model_validate({"info": {"title": "T", "version": "1"}})
+    assert cfg.operation_id_prefix == "on_conflict"
+
+
+def test_service_config_operation_id_prefix_rejects_unknown_value():
+    with pytest.raises(ValidationError):
+        ServiceConfig.model_validate({"info": {"title": "T", "version": "1"}, "operation_id_prefix": "sometimes"})

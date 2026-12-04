@@ -13,6 +13,9 @@ dependencies = [
     "pydantic>=2.6",
     "pyyaml>=6.0",
     "structlog>=24.1",
+    # 1.46 changed get_logger(); fastapi 0.165.x telemetry still calls the old signature (TypeError per request).
+    # shortcut: pin until a fastapi release supports 1.46, then drop this line.
+    "opentelemetry-api<1.46",
 ]
 
 [project.optional-dependencies]

@@ -112,6 +112,7 @@ The service expects two files in `/config/`:
 port: 8080                 # listening port (env var PORT overrides this)
 spec_path: /openapi.json   # path where the merged spec is served
 cache_ttl_seconds: 600     # merged-spec cache lifetime; 0 disables caching
+operation_id_prefix: on_conflict  # in-house engine: on_conflict | always (see below)
 
 info:
   title: My Merged API
@@ -122,6 +123,16 @@ info:
 #   username: admin
 #   password: secret
 ```
+
+`operation_id_prefix` (in-house engine only):
+
+- `on_conflict` (default): an operationId keeps its name unless an earlier source already uses it; then
+  it gets the source's `schema_prefix`, or a numeric suffix. Which operation keeps the plain name depends
+  on source order and on what the other sources contain.
+- `always`: every operationId becomes `<schema_prefix>_<operationId>` (e.g. `ContactApi_Archive`), so its
+  name depends only on its own source. Client generators can strip the prefix again
+  (openapi-generator: `removeOperationIdPrefix=true`, delimiter `_`, count 1). A clash left after
+  prefixing (a duplicate within one source) still gets `_2`, `_3`, ...
 
 ### sources.yaml
 
