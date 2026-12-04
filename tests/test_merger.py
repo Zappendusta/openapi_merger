@@ -913,3 +913,50 @@ def test_merge_document_security_absent_when_no_source_defines_it():
     ]
     merged = merge_specs(sources, title="T", version="1")
     assert "security" not in merged
+
+
+# --- always_prefix operationIds ---
+
+def test_assign_op_ids_always_prefix_renames_every_operation():
+    sources = [
+        ("a", "A", {"paths": {"/a": {"get": _op("list")}}}),
+        ("b", "B", {"paths": {"/b": {"get": _op("other")}}}),
+    ]
+    renames = assign_unique_operation_ids(sources, always_prefix=True)
+    assert sources[0][2]["paths"]["/a"]["get"]["operationId"] == "A_list"
+    assert sources[1][2]["paths"]["/b"]["get"]["operationId"] == "B_other"
+    assert renames == []
+
+
+def test_assign_op_ids_always_prefix_is_independent_of_other_sources():
+    # the name of b's operation must not depend on whether a also has "list"
+    alone = [("b", "B", {"paths": {"/b": {"get": _op("list")}}})]
+    together = [
+        ("a", "A", {"paths": {"/a": {"get": _op("list")}}}),
+        ("b", "B", {"paths": {"/b": {"get": _op("list")}}}),
+    ]
+    assign_unique_operation_ids(alone, always_prefix=True)
+    assign_unique_operation_ids(together, always_prefix=True)
+    assert alone[0][2]["paths"]["/b"]["get"]["operationId"] == "B_list"
+    assert together[1][2]["paths"]["/b"]["get"]["operationId"] == "B_list"
+
+
+def test_assign_op_ids_always_prefix_duplicate_within_source_gets_numeric_suffix():
+    sources = [("a", "A", {"paths": {"/x": {"get": _op("list")}, "/y": {"get": _op("list")}}})]
+    renames = assign_unique_operation_ids(sources, always_prefix=True)
+    assert sources[0][2]["paths"]["/x"]["get"]["operationId"] == "A_list"
+    assert sources[0][2]["paths"]["/y"]["get"]["operationId"] == "A_list_2"
+    assert renames[0]["reason"] == "post_prefix"
+
+
+def test_assign_op_ids_always_prefix_without_prefix_keeps_id():
+    sources = [("a", "", {"paths": {"/a": {"get": _op("list")}}})]
+    assign_unique_operation_ids(sources, always_prefix=True)
+    assert sources[0][2]["paths"]["/a"]["get"]["operationId"] == "list"
+
+
+def test_merge_always_prefix_operation_ids():
+    sources = [("a", "A", {"paths": {"/a": {"get": _op("list")}}})]
+    merged = merge_specs(sources, title="t", version="1", always_prefix_operation_ids=True)
+    assert merged["paths"]["/a"]["get"]["operationId"] == "A_list"
+

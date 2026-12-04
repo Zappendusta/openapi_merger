@@ -99,7 +99,7 @@ def _rename_requirement(req: dict, old_name: str, new_name: str) -> dict:
     return out
 
 
-def assign_unique_operation_ids(sources: list[Source]) -> list[dict]:
+def assign_unique_operation_ids(sources: list[Source], always_prefix: bool = False) -> list[dict]:
     """
     Walk all operations across all sources in order and ensure every operationId
     is globally unique. Mutates source docs in place.
@@ -114,6 +114,10 @@ def assign_unique_operation_ids(sources: list[Source]) -> list[dict]:
       - "within_source" — the duplicate originated in the same source, and was resolved by the source prefix.
       - "cross_source" — the duplicate originated in a different source, and was resolved by the source prefix.
     `post_prefix` takes precedence over the other two when the prefix attempt itself failed.
+
+    With ``always_prefix`` every operationId of a source with a prefix first becomes
+    ``{prefix}_{op_id}`` (not reported as a rename). Remaining clashes get ``_2``, ``_3``, ...
+    with reason ``post_prefix``.
     """
     seen: set[str] = set()
     origin: dict[str, str] = {}
@@ -132,6 +136,10 @@ def assign_unique_operation_ids(sources: list[Source]) -> list[dict]:
                 if not op_id:
                     continue
 
+                if always_prefix and prefix:
+                    op_id = f"{prefix}_{op_id}"
+                    operation["operationId"] = op_id
+
                 if op_id not in seen:
                     seen.add(op_id)
                     origin[op_id] = source_name
@@ -140,11 +148,11 @@ def assign_unique_operation_ids(sources: list[Source]) -> list[dict]:
                 reason = "within_source" if origin[op_id] == source_name else "cross_source"
 
                 candidate: str | None = None
-                prefixed = f"{prefix}{op_id}" if prefix else None
+                prefixed = f"{prefix}{op_id}" if prefix and not always_prefix else None
                 if prefixed and prefixed not in seen:
                     candidate = prefixed
                 else:
-                    if prefixed is not None:
+                    if prefixed is not None or (always_prefix and prefix):
                         reason = "post_prefix"
                     for n in range(2, 1001):
                         suffixed = f"{op_id}_{n}"
@@ -216,7 +224,12 @@ def detect_security_scheme_collisions(sources: list[Source]) -> dict[str, list[s
     return collisions
 
 
-def merge_specs(sources: list[Source], title: str, version: str) -> dict:
+def merge_specs(
+    sources: list[Source],
+    title: str,
+    version: str,
+    always_prefix_operation_ids: bool = False,
+) -> dict:
     collisions = detect_schema_collisions(sources)
     sec_collisions = detect_security_scheme_collisions(sources)
 
@@ -260,7 +273,7 @@ def merge_specs(sources: list[Source], title: str, version: str) -> dict:
         processed.append((source_name, prefix, doc))
 
     # Resolve operationIds globally across the full processed set, mutating in place.
-    renames = assign_unique_operation_ids(processed)
+    renames = assign_unique_operation_ids(processed, always_prefix=always_prefix_operation_ids)
     for r in renames:
         log.warning(
             "merge.collision.operation_id",

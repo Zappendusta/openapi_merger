@@ -15,6 +15,7 @@ from openapi_merger.build_info import collect_build_info
 from openapi_merger.config import ServiceConfig, load_service_config, load_sources_config
 from openapi_merger.logging_config import configure_logging
 from openapi_merger.mergers import MERGER_REGISTRY
+from openapi_merger.mergers.inhouse import InhouseMerger
 from openapi_merger.orchestrator import MergeOrchestrator
 
 log = structlog.get_logger()
@@ -84,7 +85,11 @@ async def lifespan(app: FastAPI):
         if not available:
             log.warning("merger.unavailable", merger=key, binary=getattr(cls, "binary", None))
             continue
-        _orchestrators[key] = MergeOrchestrator(_service_config, sources_config, strategy=cls())
+        if cls is InhouseMerger:
+            strategy = InhouseMerger(always_prefix_operation_ids=_service_config.operation_id_prefix == "always")
+        else:
+            strategy = cls()
+        _orchestrators[key] = MergeOrchestrator(_service_config, sources_config, strategy=strategy)
 
     if _service_config.default_merger not in _orchestrators:
         log.warning(

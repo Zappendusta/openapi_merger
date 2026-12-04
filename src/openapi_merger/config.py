@@ -1,6 +1,8 @@
 from __future__ import annotations
 import pathlib
 import yaml
+from typing import Literal
+
 from pydantic import BaseModel, Field, field_validator
 
 
@@ -36,6 +38,9 @@ class ServiceConfig(BaseModel):
     cache_ttl_seconds: int = Field(default=600, ge=0)
     auth: AuthConfig | None = None
     info: InfoConfig
+    # in-house engine only. "always": every operationId becomes "<schema_prefix>_<operationId>", so its
+    # name never depends on whether another source uses the same id. "on_conflict": prefix only clashes.
+    operation_id_prefix: Literal["on_conflict", "always"] = "on_conflict"
 
     @field_validator("default_merger")
     @classmethod
