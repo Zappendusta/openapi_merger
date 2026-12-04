@@ -1,4 +1,5 @@
 from __future__ import annotations
+import os
 import pathlib
 import yaml
 from typing import Literal
@@ -63,8 +64,23 @@ def _load_yaml(path: str) -> dict:
         return yaml.safe_load(f)
 
 
+AUTH_USERNAME_ENV = "MERGER_AUTH_USERNAME"
+AUTH_PASSWORD_ENV = "MERGER_AUTH_PASSWORD"
+
+
 def load_service_config(path: str) -> ServiceConfig:
-    return ServiceConfig.model_validate(_load_yaml(path))
+    """Loads service.yaml. MERGER_AUTH_USERNAME + MERGER_AUTH_PASSWORD, when both are set, replace its
+    `auth:` block, so the password can come from a Kubernetes Secret instead of a ConfigMap."""
+    config = ServiceConfig.model_validate(_load_yaml(path))
+
+    username = os.getenv(AUTH_USERNAME_ENV)
+    password = os.getenv(AUTH_PASSWORD_ENV)
+    if bool(username) != bool(password):
+        raise ValueError(f"Set both {AUTH_USERNAME_ENV} and {AUTH_PASSWORD_ENV}, or neither")
+    if username and password:
+        config.auth = AuthConfig(username=username, password=password)
+
+    return config
 
 
 def load_sources_config(path: str) -> SourcesConfig:
