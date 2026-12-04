@@ -128,3 +128,39 @@ def test_service_config_operation_id_prefix_defaults_to_on_conflict():
 def test_service_config_operation_id_prefix_rejects_unknown_value():
     with pytest.raises(ValidationError):
         ServiceConfig.model_validate({"info": {"title": "T", "version": "1"}, "operation_id_prefix": "sometimes"})
+
+
+def _write_service_yaml(tmp_path, extra=""):
+    f = tmp_path / "service.yaml"
+    f.write_text('info:\n  title: T\n  version: "1"\n' + extra)
+    return str(f)
+
+
+def test_load_service_config_auth_from_env(tmp_path, monkeypatch):
+    monkeypatch.setenv("MERGER_AUTH_USERNAME", "envuser")
+    monkeypatch.setenv("MERGER_AUTH_PASSWORD", "envpass")
+    cfg = load_service_config(_write_service_yaml(tmp_path))
+    assert cfg.auth.username == "envuser"
+    assert cfg.auth.password == "envpass"
+
+
+def test_load_service_config_env_auth_overrides_file(tmp_path, monkeypatch):
+    monkeypatch.setenv("MERGER_AUTH_USERNAME", "envuser")
+    monkeypatch.setenv("MERGER_AUTH_PASSWORD", "envpass")
+    path = _write_service_yaml(tmp_path, "auth:\n  username: fileuser\n  password: filepass\n")
+    assert load_service_config(path).auth.username == "envuser"
+
+
+def test_load_service_config_without_env_keeps_file_auth(tmp_path, monkeypatch):
+    monkeypatch.delenv("MERGER_AUTH_USERNAME", raising=False)
+    monkeypatch.delenv("MERGER_AUTH_PASSWORD", raising=False)
+    path = _write_service_yaml(tmp_path, "auth:\n  username: fileuser\n  password: filepass\n")
+    assert load_service_config(path).auth.username == "fileuser"
+    assert load_service_config(_write_service_yaml(tmp_path)).auth is None
+
+
+def test_load_service_config_only_one_auth_env_is_an_error(tmp_path, monkeypatch):
+    monkeypatch.setenv("MERGER_AUTH_USERNAME", "envuser")
+    monkeypatch.delenv("MERGER_AUTH_PASSWORD", raising=False)
+    with pytest.raises(ValueError):
+        load_service_config(_write_service_yaml(tmp_path))

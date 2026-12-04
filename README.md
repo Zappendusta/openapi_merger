@@ -124,6 +124,9 @@ info:
 #   password: secret
 ```
 
+The env vars `MERGER_AUTH_USERNAME` and `MERGER_AUTH_PASSWORD` (both or neither) replace `auth:`, so the password
+can come from a Kubernetes Secret instead of the mounted config file.
+
 `operation_id_prefix` (in-house engine only):
 
 - `on_conflict` (default): an operationId keeps its name unless an earlier source already uses it; then
